@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://esimtotrip.github.io/sitemap.xml
