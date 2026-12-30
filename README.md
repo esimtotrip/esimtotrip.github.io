@@ -18,8 +18,11 @@
 |---|---|---| --- |
 | Сценарии расхода интернета в поездке | [1.0.0](https://github.com/esimtotrip/research/tree/001-v1.0.0/001-mobile-data-consumption) | [10.5281/zenodo.25793377](https://zenodo.org/records/25793377) | [Hugging Face](https://huggingface.co/datasets/esimtotrip/travel-mobile-data-consumption) · [Kaggle](https://www.kaggle.com/datasets/esimtotrip/mobile-data-consumption-while-travelling) |
 | Розничные цены eSIMtoTrip | [2026.12.30-083102](https://github.com/esimtotrip/travel-esim-prices/tree/v2026.12.30-083102) | [10.5281/zenodo.25793458](https://zenodo.org/records/25793458) | [Hugging Face](https://huggingface.co/datasets/esimtotrip/travel-esim-prices) · [Kaggle](https://www.kaggle.com/datasets/esimtotrip/travel-esim-retail-prices-by-destination) |
+| [Заказы, пополнения и сроки выдачи eSIM](https://esimtotrip.github.io/#orders) | [2026.12.30-183512](https://github.com/esimtotrip/travel-esim-orders/tree/v2026.12.30-183512) | [10.5281/zenodo.25804935](https://zenodo.org/records/25804935) | [Hugging Face](https://huggingface.co/datasets/esimtotrip/travel-esim-orders) · [Kaggle](https://www.kaggle.com/datasets/esimtotrip/travel-esim-orders-top-ups-and-delivery-times) |
 
 Каталог содержит ссылки на файлы конкретных выпусков. Цены относятся к ассортименту eSIMtoTrip на дату выгрузки. Сценарии получены расчётом.
+
+С 8 сентября по 30 декабря 2026 года eSIMtoTrip выполнил 761 заказ, включая 82 пополнения, и выдал 704 eSIM. Заказ на несколько карт учитывается один раз. На 30 декабря выдачи сверены до 21:35 МСК, пополнения до 21:08 МСК. Для воспроизведения этого среза при сборке используется [архивная сводка](assets/orders.json). [Статистика на сайте](https://esimtotrip.com/data#statistics) и [текущий JSON](https://esimtotrip.com/esimtotrip-orders.json) обновляются отдельно.
 
 ## Обновление
 

@@ -1,5 +1,6 @@
 """Build the bilingual plan index, reports and archived releases. Requires Python 3.9+."""
 from html import escape
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import json
 
@@ -16,6 +17,15 @@ STUDY = '001-mobile-data-consumption/'
 TAG = 'v2026.12.30-083102'
 RESEARCH = GH + 'research/tree/001-v1.0.0/' + STUDY.rstrip('/')
 PRICES = GH + 'travel-esim-prices/tree/' + TAG
+ORDER_VERSION = '2026.12.30-183512'
+ORDER_TAG = 'v' + ORDER_VERSION
+ORDERS = GH + 'travel-esim-orders/tree/' + ORDER_TAG
+ORDER_TITLE = 'Travel eSIM orders, top-ups and delivery times from eSIMtoTrip'
+ORDER_RECORD = '25804935'
+ORDER_MIRRORS = {
+    'Hugging Face': 'https://huggingface.co/datasets/esimtotrip/travel-esim-orders',
+    'Kaggle': 'https://www.kaggle.com/datasets/esimtotrip/travel-esim-orders-top-ups-and-delivery-times',
+}
 ORG = {'@type': 'Organization', 'name': 'eSIMtoTrip', 'url': SITE + '/'}
 ICON = {
     'calendar': '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 14h2m4 0h2m-8 3h2"/>',
@@ -44,6 +54,7 @@ MIRRORS = {
         'https://huggingface.co/datasets/esimtotrip/travel-esim-prices',
         'https://www.kaggle.com/datasets/esimtotrip/travel-esim-retail-prices-by-destination',
     ),
+    'orders': tuple(ORDER_MIRRORS.values()),
 }
 
 def dataset(key, title, description, rec, version, code, folder, names):
@@ -54,9 +65,17 @@ def dataset(key, title, description, rec, version, code, folder, names):
         files.append({'@type':'DataDownload','name':file,'encodingFormat':mime,'contentUrl':RAW+folder+file})
     return {'@type':'Dataset','@id':BASE+'#'+key,'url':BASE+'#'+key,'name':title,
             'description':description,'creator':ORG,'datePublished':'2026-12-30','license':CC,
-            'version':version,'identifier':'https://doi.org/10.5281/zenodo.'+rec,
-            'sameAs':['https://zenodo.org/records/'+rec, *MIRRORS[key]],'isAccessibleForFree':True,
+            'version':version,'identifier':'https://doi.org/10.5281/zenodo.'+rec if rec else code,
+            'sameAs':(['https://zenodo.org/records/'+rec] if rec else []) + list(MIRRORS[key]),'isAccessibleForFree':True,
             'isBasedOn':code,'distribution':files}
+
+def order_snapshot():
+    data = json.loads((ROOT / 'assets/orders.json').read_text(encoding='utf-8'))
+    if (data['orders'] != data['esimOrders'] + data['topUps'] or
+            data['profiles'] != data['esimOrders'] - data['multiProfileOrders'] + data['multiProfileEsims'] or
+            datetime.fromisoformat(data['asOf'].replace('Z', '+00:00')).strftime('%Y.%m.%d-%H%M%S') != ORDER_VERSION):
+        raise ValueError('Inconsistent order release')
+    return data
 
 def render(en, prices):
     def t(ru,eng):
@@ -74,9 +93,20 @@ def render(en, prices):
     b=dataset('prices',t('Цены на туристические eSIM по направлениям','Travel eSIM prices by destination'),
         t('7 343 тарифа eSIMtoTrip для 197 стран и 36 региональных и глобальных направлений. Цены в рублях до скидок.','7,343 eSIMtoTrip plans across 197 local markets and 36 regional or global destinations. Prices in RUB before discounts.'),
         '25793458',TAG[1:],PRICES,'travel-esim-prices/'+TAG+'/data/',['esim-prices.csv','esim-prices.json','esim-prices.xlsx'])
+    orders = order_snapshot()
+    c = dataset('orders', t('Заказы, пополнения и сроки выдачи eSIM', ORDER_TITLE),
+        t('С 8 сентября по 30 декабря 2026 года eSIMtoTrip выполнил {orders} заказ, включая {topUps} пополнения. Из {profiles} выданных eSIM на {multiProfileOrders} заказов с несколькими картами пришлось {multiProfileEsims} eSIM. Медианное время от оформления заказа до выдачи всех карт составило {medianSec} секунд.',
+          'From 8 September to 30 December 2026, eSIMtoTrip fulfilled {orders} orders, including {topUps} top-ups. Of the {profiles} eSIMs issued, {multiProfileEsims} came from {multiProfileOrders} orders for multiple cards. The median time to deliver every eSIM in an order was {medianSec} seconds.').format(**orders, **orders['sales']['delivery']),
+        ORDER_RECORD, ORDER_VERSION, ORDERS, 'travel-esim-orders/'+ORDER_TAG+'/data/',
+        ['summary.csv','orders.json','demand.csv','order_times.csv','profile_rankings.csv','weekly.csv'])
+    c['temporalCoverage'] = orders['from'] + '/' + orders['through']
+    c['variableMeasured'] = [t('Заказы', 'Orders'), t('Выданные eSIM', 'Issued eSIMs'), t('Пополнения', 'Top-ups'),
+                             t('Время выдачи eSIM', 'eSIM delivery time')]
+    if not c['sameAs']:
+        del c['sameAs']
     catalog={'@context':'https://schema.org','@type':'DataCatalog','name':'eSIMtoTrip · '+title,'url':url,
-             'inLanguage':lang,'description':intro,'publisher':ORG,'dataset':[a,b]}
-    for item in (a,b):
+             'inLanguage':lang,'description':intro,'publisher':ORG,'dataset':[a,b,c]}
+    for item in (a,b,c):
         item['url']=url+'#'+item['url'].split('#')[1]
     def fileline(obj,label,prefix):
         links=''
@@ -85,6 +115,43 @@ def render(en, prices):
             ext=data['name'].split('.')[-1].upper()
             links+=f'<a class="file" aria-label="{label} · {ext}" href="{data["contentUrl"]}">{svg("download")}{ext}</a>'
         return f'<div class="files"><span>{label}</span><div>{links}</div></div>'
+    def order_card():
+        def moscow(iso):
+            dt = datetime.fromisoformat(iso.replace('Z', '+00:00'))
+            return dt.astimezone(timezone(timedelta(hours=3))).strftime('%H:%M')
+        share = 100 * orders['topUps'] / orders['orders']
+        pct = f'{share:.1f}%' if en else f'{share:.1f}'.replace('.', ',') + ' %'
+        label = t('На пополнения пришлось {pct} заказов.', 'Top-ups made up {pct} of orders.').format(pct=pct)
+        issued = moscow(orders['asOf'])
+        topped = moscow(orders['topUpsAsOf'])
+        note = t(f'Выдачи учтены до {issued} МСК, пополнения до {topped} МСК.',
+                 f'Figures cover eSIMs issued through {issued} and top-ups completed through {topped}, Moscow time.')
+        summary = fileline(c, t('Сводка','Summary'), ('summary.', 'orders.'))
+        tables = t('Все таблицы CSV','All CSV tables')
+        links = {'GitHub': ORDERS}
+        if ORDER_RECORD:
+            links['Zenodo'] = 'https://zenodo.org/records/' + ORDER_RECORD
+        links.update(ORDER_MIRRORS)
+        links[t('Описание полей', 'Field guide')] = ORDERS.replace('/tree/', '/blob/') + '/FIELDS.md'
+        links[t('Текущий JSON', 'Live JSON')] = SITE + '/esimtotrip-orders.json'
+        links[t('Статистика на сайте', 'Live statistics')] = SITE + '/data#statistics'
+        refs = ''.join(f'<a href="{href}">{name} {svg("arrow")}</a>' for name, href in links.items())
+        publisher = 'Zenodo' if ORDER_RECORD else 'GitHub'
+        ident = c['identifier']
+        cite = escape(f'eSIMtoTrip. (2026). {ORDER_TITLE} (Version {ORDER_VERSION}) [Data set]. {publisher}. {ident}')
+        ref = 'DOI ' + ident.removeprefix('https://doi.org/') if ORDER_RECORD else ORDER_TAG
+        return f"""<article id="orders"><div class="tab">{svg('db')}{t('Статистика заказов','Order statistics')}</div>
+        <div class="paper"><div class="stamp"><time datetime="{orders['through']}">{t('30 декабря 2026','30 December 2026')}</time><span>{ORDER_VERSION}</span></div>
+        <h2>{c['name']}</h2><p class="desc">{c['description']}</p>
+        <div class="order-grid"><figure><figcaption>{label}</figcaption>
+        <div class="split"><div class="ring" style="--new:{100-share:.4f}%"><strong>{orders['orders']}<small>{t('заказ','orders')}</small></strong></div>
+        <ul><li><i></i>{t('На новые eSIM','New eSIM orders')}<b>{orders['esimOrders']}</b></li>
+        <li><i></i>{t('Пополнения','Top-ups')}<b>{orders['topUps']}</b></li></ul></div>
+        <p>{note}</p></figure>
+        <div><div class="downloads">{summary}<div class="files"><span>{t('Выпуск','Release')}</span><a href="{ORDERS}/data">{tables}{svg('arrow')}</a></div></div>
+        <div class="sources">{refs}</div>
+        <div class="cite"><a href="{ident}">{ref}</a><button hidden data-cite="{cite}">{svg('copy')}<span>{t('Цитировать','Cite')}</span></button></div>
+        </div></div></div></article>"""
     def actions(obj):
         study=obj is a
         repo=obj['isBasedOn']
@@ -161,7 +228,7 @@ def render(en, prices):
 <p><a href="{SITE}/data">{t('Текущая выгрузка','Current data')}</a> · <a href="{SITE}/feeds/esim-prices.json">JSON</a> · <a href="{SITE}/feeds/esim-prices.csv">CSV</a> · <a href="{SITE}/feeds/esim-prices.xlsx">XLSX</a> · <a href="{CC}">CC BY 4.0</a></p></details>
 <h2 id="research">{t('Исследования и открытые данные','Research and open data')}</h2>
 <a class="report-link" href="2026-12/">{svg('book')}<span>{t('Декабрь 2026','December 2026')}</span><strong>{t('Где 20 ГБ стоили дешевле 10 ГБ?','Where did 20 GB cost less than 10 GB?')}</strong>{svg('chevron')}</a>
-<div class="catalog">{card(a)}{card(b)}</div>
+<div class="catalog">{card(a)}{card(b)}{order_card()}</div>
 <section><h2>{t('Как использовать данные','How to reuse the data')}</h2>
 <p>{t('Для ссылки на конкретный выпуск нажмите «Цитировать». Укажите eSIMtoTrip, DOI версии и лицензию','Select “Cite” to copy a release citation. Credit eSIMtoTrip and include the version DOI and the')} <a href="{CC}">CC BY 4.0</a>{t('. Если меняли данные, опишите изменения. Код расчётов доступен по лицензии',' license. Describe any changes. The calculation code is available under the')} <a href="{GH}research/blob/001-v1.0.0/LICENSES/MIT.txt">MIT</a>{t('.',' license.')}</p>
 <p>{t('eSIMtoTrip продаёт туристические eSIM. Цены отражают ассортимент одного продавца на дату выгрузки. В модели расхода нет персональных данных абонентов.','eSIMtoTrip sells travel eSIMs. Prices describe a single retailer on the snapshot date. The usage model contains no subscriber data.')}</p></section>

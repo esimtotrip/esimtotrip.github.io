@@ -1,5 +1,7 @@
 """Regression checks for the pinned December release. No network required."""
 import json
+import re
+from hashlib import sha256
 import unittest
 from collections import Counter
 from pathlib import Path
@@ -7,6 +9,7 @@ from statistics import median
 
 from catalog import best, groups, snapshot
 from monthly import comparable_prices
+from build import ORDERS, ORDER_TAG, ORDER_VERSION, ORDER_RECORD, ORDER_MIRRORS, order_snapshot
 
 ROOT = Path(__file__).resolve().parent
 
@@ -71,9 +74,45 @@ class CatalogTest(unittest.TestCase):
             page = (folder / 'index.html').read_text(encoding='utf-8')
             self.assertEqual(page.count('<tr data-scope='), 233)
             self.assertEqual(page.count('href="https://esimtotrip.com/products/'), 1343)
-            for name in ('catalog', 'mobile-data', 'prices', 'method', 'research'):
+            for name in ('catalog', 'mobile-data', 'prices', 'orders', 'method', 'research'):
                 self.assertIn('id="' + name + '"', page)
             self.assertTrue((folder / '2026-12/index.html').is_file())
+
+    def test_verified_orders_release(self):
+        digest = sha256((ROOT / 'assets/orders.json').read_bytes()).hexdigest()
+        self.assertEqual(digest, '19ebc35061dc2fe63e9998ed2a06f50fe3635601f496b18d6598d9d012be946c')
+        data = order_snapshot()
+        self.assertEqual([data[k] for k in ('orders', 'topUps', 'profiles')], [761, 82, 704])
+        self.assertEqual(data['multiProfileOrders'], 17)
+        self.assertEqual(data['sales']['delivery']['medianSec'], 11)
+        self.assertEqual(data['sales']['delivery']['n'], data['esimOrders'])
+        self.assertTrue(data['orderTimesExcludeTopUps'])
+        for folder in (ROOT, ROOT / 'en'):
+            page = (folder / 'index.html').read_text(encoding='utf-8')
+            graph = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', page).group(1))
+            entry, = [item for item in graph['dataset'] if item['url'].endswith('#orders')]
+            self.assertEqual(entry['url'], graph['url'] + '#orders')
+            self.assertEqual(entry['temporalCoverage'], '2026-09-08/2026-12-30')
+            self.assertEqual(entry['version'], ORDER_VERSION)
+            self.assertEqual(entry['license'], 'https://creativecommons.org/licenses/by/4.0/')
+            self.assertEqual(entry['isBasedOn'], ORDERS)
+            self.assertEqual({f['name'] for f in entry['distribution']}, {
+                'summary.csv', 'orders.json', 'order_times.csv', 'profile_rankings.csv', 'weekly.csv', 'demand.csv'})
+            for file in entry['distribution']:
+                self.assertTrue(file['contentUrl'].endswith('/' + ORDER_TAG + '/data/' + file['name']))
+            card = page.split('<article id="orders">')[1].split('</article>')[0]
+            for text in ('21:08', '21:35', '761', '82', '704', '679', '11 с' if folder == ROOT else '11 s', 'data-cite=',
+                         'https://esimtotrip.com/data#statistics', 'https://esimtotrip.com/esimtotrip-orders.json',
+                         entry['identifier'], ORDERS, *entry.get('sameAs', [])):
+                self.assertIn(text, card)
+            self.assertTrue(set(ORDER_MIRRORS.values()) <= set(entry.get('sameAs', [])))
+            for name, href in ORDER_MIRRORS.items():
+                self.assertIn(f'href="{href}">{name}', card)
+                self.assertIn(f'[{name}]({href})', (ROOT / 'README.md').read_text(encoding='utf-8'))
+            if ORDER_RECORD:
+                self.assertEqual(entry['identifier'], 'https://doi.org/10.5281/zenodo.' + ORDER_RECORD)
+            else:
+                self.assertNotIn('zenodo.', card)
 
 
 if __name__ == '__main__':
