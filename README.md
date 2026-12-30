@@ -2,10 +2,10 @@
 
 [Каталог на русском](https://esimtotrip.github.io/) · [English catalog](https://esimtotrip.github.io/en/) · [eSIMtoTrip](https://esimtotrip.com/)
 
-| Набор | Версия на GitHub | Zenodo |
-|---|---|---|
-| Сценарии расхода интернета в поездке | [1.0.0](https://github.com/esimtotrip/research/tree/001-v1.0.0/001-mobile-data-consumption) | [10.5281/zenodo.25793377](https://zenodo.org/records/25793377) |
-| Розничные цены eSIMtoTrip | [2026.12.30-083102](https://github.com/esimtotrip/travel-esim-prices/tree/v2026.12.30-083102) | [10.5281/zenodo.25793458](https://zenodo.org/records/25793458) |
+| Набор | Версия на GitHub | Zenodo | Таблицы |
+|---|---|---| --- |
+| Сценарии расхода интернета в поездке | [1.0.0](https://github.com/esimtotrip/research/tree/001-v1.0.0/001-mobile-data-consumption) | [10.5281/zenodo.25793377](https://zenodo.org/records/25793377) | [Hugging Face](https://huggingface.co/datasets/esimtotrip/travel-mobile-data-consumption) · [Kaggle](https://www.kaggle.com/datasets/esimtotrip/mobile-data-consumption-while-travelling) |
+| Розничные цены eSIMtoTrip | [2026.12.30-083102](https://github.com/esimtotrip/travel-esim-prices/tree/v2026.12.30-083102) | [10.5281/zenodo.25793458](https://zenodo.org/records/25793458) | [Hugging Face](https://huggingface.co/datasets/esimtotrip/travel-esim-prices) · [Kaggle](https://www.kaggle.com/datasets/esimtotrip/travel-esim-retail-prices-by-destination) |
 
 Каталог содержит ссылки на файлы конкретных выпусков. Цены относятся к ассортименту eSIMtoTrip на дату выгрузки. Сценарии получены расчётом.
 

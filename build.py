@@ -26,6 +26,17 @@ ICON = {
 def svg(k):
     return f'<svg aria-hidden="true" viewBox="0 0 24 24" class="icon">{ICON[k]}</svg>'
 
+MIRRORS = {
+    'mobile-data': (
+        'https://huggingface.co/datasets/esimtotrip/travel-mobile-data-consumption',
+        'https://www.kaggle.com/datasets/esimtotrip/mobile-data-consumption-while-travelling',
+    ),
+    'prices': (
+        'https://huggingface.co/datasets/esimtotrip/travel-esim-prices',
+        'https://www.kaggle.com/datasets/esimtotrip/travel-esim-retail-prices-by-destination',
+    ),
+}
+
 def dataset(key, title, description, rec, version, code, folder, names):
     files = []
     for file in names:
@@ -35,7 +46,7 @@ def dataset(key, title, description, rec, version, code, folder, names):
     return {'@type':'Dataset','@id':BASE+'#'+key,'url':BASE+'#'+key,'name':title,
             'description':description,'creator':ORG,'datePublished':'2026-12-30','license':CC,
             'version':version,'identifier':'https://doi.org/10.5281/zenodo.'+rec,
-            'sameAs':'https://zenodo.org/records/'+rec,'isAccessibleForFree':True,
+            'sameAs':['https://zenodo.org/records/'+rec, *MIRRORS[key]],'isAccessibleForFree':True,
             'isBasedOn':code,'distribution':files}
 
 def render(en):
@@ -75,7 +86,9 @@ def render(en):
         info=t('Методика','Methods') if study else t('Описание полей','Field guide')
         ref=repo.replace('/tree/','/blob/')+('/README'+t('','.en')+'.md' if study else '/FIELDS.md')
         site=t('Калькулятор','Calculator') if study else t('Направления','Destinations')
-        return f"""<div class="sources"><a href="{repo}">{svg('git')}GitHub</a><a href="{obj['sameAs']}">Zenodo {svg('arrow')}</a>
+        zenodo, huggingface, kaggle = obj['sameAs']
+        return f"""<div class="sources"><a href="{repo}">{svg('git')}GitHub</a><a href="{zenodo}">Zenodo {svg('arrow')}</a>
+        <a href="{huggingface}">Hugging Face {svg('arrow')}</a><a href="{kaggle}">Kaggle {svg('arrow')}</a>
         <a href="{ref}">{info}</a><a href="{resource}">{site} {svg('arrow')}</a></div>
         <div class="cite"><a href="{doi}">DOI {doi.removeprefix("https://doi.org/")}</a><button hidden data-cite="{cite}">{svg('copy')}<span>{t('Цитировать','Cite')}</span></button></div>"""
     def card(obj):
