@@ -1,0 +1,26 @@
+.report{max-width:960px;padding-bottom:44px}
+.report .intro{padding:38px 0 28px}
+.report h1{margin-top:13px;font-size:clamp(25px,3.6vw,41px)}
+.report a{color:var(--link)}
+.report p{margin-top:12px}
+.comparison{background:var(--paper);border:2px solid var(--line);box-shadow:4px 4px var(--line);border-radius:18px;margin-bottom:30px;padding:20px 26px}
+.comparison h2{margin:0 0 16px;font-size:clamp(17px,2.1vw,23px)}
+.comparison table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+.comparison th,.comparison td{text-align:right;padding:11px 9px}
+.comparison th:first-child{text-align:left}
+.comparison thead{background:#e2f4ea}
+.comparison + .comparison thead{background:#f3effc}
+.comparison tbody tr{border-top:1px solid #ddd9cb}
+.comparison b{background:var(--yellow);padding:1px 4px;border-radius:4px}
+.comparison + .comparison b{background:transparent;padding:0}
+.comparison + .comparison p:first-of-type{color:#49495c;font-size:14px;border-top:1px solid #ddd9cb;padding-top:10px;margin:0}
+@media(max-width:600px){
+  .report .intro{font-size:14px;padding-top:24px}
+  .report .intro img{top:56px;width:17%}
+  .comparison{padding:16px 10px}
+  .comparison table{font-size:clamp(12px,3.35vw,15px)}
+  .comparison th,.comparison td{padding:11px 3px}
+  .comparison thead th{font-size:.94em}
+  .comparison tbody th{overflow-wrap:anywhere}
+  .comparison b{padding:1px 2px}
+}

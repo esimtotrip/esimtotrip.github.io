@@ -1,7 +1,10 @@
-"""Generate static pages for the two archived releases. Requires Python 3.9+."""
+"""Build the bilingual plan index, reports and archived releases. Requires Python 3.9+."""
 from html import escape
 from pathlib import Path
 import json
+
+from catalog import render_catalog, snapshot
+from monthly import write_report
 
 ROOT = Path(__file__).resolve().parent
 BASE = 'https://esimtotrip.github.io/'
@@ -15,6 +18,12 @@ RESEARCH = GH + 'research/tree/001-v1.0.0/' + STUDY.rstrip('/')
 PRICES = GH + 'travel-esim-prices/tree/' + TAG
 ORG = {'@type': 'Organization', 'name': 'eSIMtoTrip', 'url': SITE + '/'}
 ICON = {
+    'calendar': '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 14h2m4 0h2m-8 3h2"/>',
+    'search': '<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>',
+    'sort': '<path d="M7 20V4L3 8m4-4 4 4m6-4v16l4-4m-4 4-4-4"/>',
+    'chevron': '<path d="m9 6 6 6-6 6"/>',
+    'down': '<path d="m6 9 6 6 6-6"/>',
+    'close': '<path d="m6 6 12 12M18 6 6 18"/>',
     'arrow': '<path d="M5 19 19 5M6 5h13v13"/>',
     'download': '<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',
     'copy': '<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M5 16H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
@@ -49,7 +58,7 @@ def dataset(key, title, description, rec, version, code, folder, names):
             'sameAs':['https://zenodo.org/records/'+rec, *MIRRORS[key]],'isAccessibleForFree':True,
             'isBasedOn':code,'distribution':files}
 
-def render(en):
+def render(en, prices):
     def t(ru,eng):
         return eng if en else ru
     def number(v):
@@ -57,8 +66,8 @@ def render(en):
     lang=t('ru','en')
     url=BASE+t('','en/')
     asset=t('','../')+'assets/'
-    title=t('Исследования и открытые данные','Research and open data')
-    intro=t('Как меняется расход интернета в поездке и сколько стоят туристические eSIM.','Explore mobile data use and travel eSIM prices by destination.')
+    title=t('Каталог тарифов eSIM и открытые данные','Travel eSIM plans and open data')
+    intro=t('Сравните цены eSIMtoTrip на 1, 3, 5, 10 и 20 ГБ и безлимитные тарифы для 197 стран.','Compare eSIMtoTrip prices for 1, 3, 5, 10 and 20 GB and unlimited plans across 197 countries.')
     a=dataset('mobile-data',t('Сколько интернета нужно в поездке?','How much data do you need on a trip?'),
         t('1 533 сценария расхода и 567 расчётов времени просмотра видео. Все значения получены по формулам.','1,533 usage scenarios and 567 video time limits. These are modelled estimates for one traveller.'),
         '25793377','1.0.0',RESEARCH,'research/001-v1.0.0/'+STUDY,['scenarios.csv','scenarios.json','limits.csv','limits.json'])
@@ -83,13 +92,16 @@ def render(en):
         name='Mobile data consumption while travelling: 1,533 scenarios and 567 video time limits' if study else 'Travel eSIM retail prices by destination from eSIMtoTrip'
         cite=escape(f'eSIMtoTrip. (2026). {name} (Version {obj["version"]}) [Data set]. Zenodo. {doi}',quote=True)
         resource=SITE+('/kalkulyator-interneta-v-poezdke#calc' if study else '/countries')
+        source=SITE+('/research/mobile-data-consumption' if study else '/data')
+        source_label=t('Методика и результаты','Study results') if study else t('Открытые данные','Open data')
         info=t('Методика','Methods') if study else t('Описание полей','Field guide')
         ref=repo.replace('/tree/','/blob/')+('/README'+t('','.en')+'.md' if study else '/FIELDS.md')
         site=t('Калькулятор','Calculator') if study else t('Направления','Destinations')
         zenodo, huggingface, kaggle = obj['sameAs']
         return f"""<div class="sources"><a href="{repo}">{svg('git')}GitHub</a><a href="{zenodo}">Zenodo {svg('arrow')}</a>
         <a href="{huggingface}">Hugging Face {svg('arrow')}</a><a href="{kaggle}">Kaggle {svg('arrow')}</a>
-        <a href="{ref}">{info}</a><a href="{resource}">{site} {svg('arrow')}</a></div>
+        <a href="{ref}">{info}</a><a href="{resource}">{site} {svg('arrow')}</a>
+        <a class="primary-source" href="{source}">{source_label} {svg('arrow')}</a></div>
         <div class="cite"><a href="{doi}">DOI {doi.removeprefix("https://doi.org/")}</a><button hidden data-cite="{cite}">{svg('copy')}<span>{t('Цитировать','Cite')}</span></button></div>"""
     def card(obj):
         study=obj is a
@@ -132,13 +144,23 @@ def render(en):
 <meta name="theme-color" content="#fffaf0">
 <link rel="icon" href="{asset}app-icon.svg">
 <link rel="stylesheet" href="{asset}site.css">
+<link rel="stylesheet" href="{asset}catalog.css">
+<script defer src="{asset}catalog.js"></script>
 <script type="application/ld+json">{json.dumps(catalog,ensure_ascii=False,separators=(',',':'))}</script>
 <script defer src="{asset}cite.js"></script>
 </head>
 <body><header><div class="wrap top"><a href="{SITE}/"><img src="{asset}esimtotrip_logo.png" width="2073" height="407" alt="eSIMtoTrip"></a>
+<div class="shortcuts"><a href="#catalog">{t('Тарифы','Plans')}</a><a href="2026-12/">{t('Отчёт за декабрь','December report')}</a><a href="#research">{t('Данные','Data')}</a></div>
 <nav aria-label="{t('Язык','Language')}"><a lang="ru" href="{t('./','../')}" {'aria-current="page"' if not en else ''}>RU</a><a lang="en" href="{t('en/','./')}" {'aria-current="page"' if en else ''}>EN</a></nav>
 <a class="home" href="{SITE}/">esimtotrip.com {svg('arrow')}</a></div></header>
-<main class="wrap"><div class="intro"><h1>{title}</h1><p>{intro}</p><img width="208" height="108" alt="" src="{asset}flight.svg"></div>
+<main class="wrap">{render_catalog(prices,en,svg)}
+<details id="method"><summary>{t('Как мы сравниваем цены','How we compare prices')}</summary>
+<p>{t('Для каждой страны берём все тарифы, в покрытие которых она входит. Для региона и всего мира учитываем только пакеты самого направления. Каждый тариф учитываем один раз в общем числе, даже если он подходит сразу для нескольких стран.','Country rows include every plan that covers the country. Regional and global rows show only plans for that destination. Each plan counts once in the overall total, even if it covers several countries.')}</p>
+<p>{t('Для каждого объёма выбираем самый дешёвый пакет с подходящим сроком. При равной цене показываем более долгий. Цена за гигабайт равна цене пакета на 10 ГБ, делённой на 10. Безлимит сравниваем по цене за сутки. Лимиты на полной скорости указаны в списке тарифов. Прочерк означает, что предложения нет.','For each exact allowance we show the lowest qualifying price. Ties favour longer validity. Per-GB cost is the 10 GB price divided by ten. Unlimited plans are compared by daily rate. See the plan list for high-speed limits. A dash means no matching offer.')}</p>
+<p>{t('Цены eSIMtoTrip указаны в рублях до скидок на момент выгрузки. Условия могут измениться. Нажмите на цену, чтобы открыть карточку тарифа.','Prices are from eSIMtoTrip in RUB before discounts at the stated time. Terms may change. Select a price to open the source plan.')}</p>
+<p><a href="{SITE}/data">{t('Текущая выгрузка','Current data')}</a> · <a href="{SITE}/feeds/esim-prices.json">JSON</a> · <a href="{SITE}/feeds/esim-prices.csv">CSV</a> · <a href="{SITE}/feeds/esim-prices.xlsx">XLSX</a> · <a href="{CC}">CC BY 4.0</a></p></details>
+<h2 id="research">{t('Исследования и открытые данные','Research and open data')}</h2>
+<a class="report-link" href="2026-12/">{svg('book')}<span>{t('Декабрь 2026','December 2026')}</span><strong>{t('Где 20 ГБ стоили дешевле 10 ГБ?','Where did 20 GB cost less than 10 GB?')}</strong>{svg('chevron')}</a>
 <div class="catalog">{card(a)}{card(b)}</div>
 <section><h2>{t('Как использовать данные','How to reuse the data')}</h2>
 <p>{t('Для ссылки на конкретный выпуск нажмите «Цитировать». Укажите eSIMtoTrip, DOI версии и лицензию','Select “Cite” to copy a release citation. Credit eSIMtoTrip and include the version DOI and the')} <a href="{CC}">CC BY 4.0</a>{t('. Если меняли данные, опишите изменения. Код расчётов доступен по лицензии',' license. Describe any changes. The calculation code is available under the')} <a href="{GH}research/blob/001-v1.0.0/LICENSES/MIT.txt">MIT</a>{t('.',' license.')}</p>
@@ -152,5 +174,7 @@ def render(en):
     (dest/'index.html').write_text(text,encoding='utf-8')
 
 if __name__=='__main__':
-    render(False)
-    render(True)
+    prices = snapshot()
+    render(False, prices)
+    render(True, prices)
+    write_report(ROOT, prices['plans'])
